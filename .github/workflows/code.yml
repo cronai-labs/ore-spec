@@ -1,0 +1,81 @@
+name: Code
+
+# Every check of the repository's content in one job, `code`, one of the two
+# checks the default-branch ruleset requires; the other is policy.yml's
+# `policy`. It runs when the content may have changed: a push to main, a pull
+# request opened, reopened or its head moved, a merge group, by hand. An edit
+# of the title or body does not start it, so the `code` check of the head
+# commit stays the one its last real run reported.
+on:
+  push:
+    branches: [main]
+  # No branch or path filter: a required check that does not run blocks the
+  # pull request forever, and stacked layers target each other, not main.
+  pull_request:
+    types: [opened, synchronize, reopened]
+  merge_group:
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the older run. Runs on main
+# always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The commit messages, the secret scan and MegaLinter: one job, one
+  # checkout, so one check to require and nothing to aggregate.
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the commit messages and the secret scan read it.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lint commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            .github/scripts/lint-commits.sh "$BASE_SHA..$HEAD_SHA"
+          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            # A push to main: the commits it brought.
+            .github/scripts/lint-commits.sh "$BEFORE..HEAD"
+          else
+            # The first push, a merge group or a manual run: the tip alone.
+            .github/scripts/lint-commits.sh --last
+          fi
+      - name: Install gitleaks (checksum-verified)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+      - name: Secret scan (full history)
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose .'
+      # Markdown, YAML, workflows, shell, and the offline link and anchor
+      # check. Settings in .mega-linter.yml; `make lint` runs the same image.
+      - name: MegaLinter
+        uses: oxsecurity/megalinter/flavors/documentation@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          # The whole repository, also on pull requests: MegaLinter's default
+          # lints only changed files, and a green pull request could then turn
+          # main red on findings in files it never touched.
+          VALIDATE_ALL_CODEBASE: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Both reporters need pull-requests: write, which this workflow does
+          # not have; left on, they log a 403 that reads like a failure.
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
