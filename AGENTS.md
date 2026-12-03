@@ -29,4 +29,4 @@ Run `make check` before every push. CI requires two checks: `code` (`code.yml`: 
 
 ## Commits and pull request titles
 
-[Conventional Commits](https://www.conventionalcommits.org/), scopes `spec`, `examples`, `readme`, `ci`, `release`, `deps`. Text changes to the specification are `docs(spec): …`, new features `feat(spec): …`. A subject does not start with a capital letter (`docs(spec): ore …`, not `Ore …`); body lines are at most 100 characters. No tool or AI attribution in commits, pull requests or issues.
+[Conventional Commits](https://www.conventionalcommits.org/), scopes `spec`, `examples`, `readme`, `ci`, `release`, `deps`. Text changes to the specification are `docs(spec): …`, new features `feat(spec): …`. A subject does not start with a capital letter (`docs(spec): ore …`, not `Ore …`), and a header is at most 100 characters. A breaking pull request ends its description with `BREAKING CHANGE: <what breaks>` ([CONTRIBUTING.md](CONTRIBUTING.md#commits-and-pull-requests)). No tool or AI attribution in commits, pull requests or issues.

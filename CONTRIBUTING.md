@@ -13,7 +13,7 @@ Issues are welcome for questions, ambiguities, gaps between the specification an
 
 Pull request titles are [Conventional Commits](https://www.conventionalcommits.org/); the title becomes the squash commit and the changelog entry. Scopes: `spec`, `examples`, `readme`, `ci`, `release`, `deps`. Changes to the specification text are `docs(spec): …`, new features `feat(spec): …`. Two checks must pass: `policy` checks the title, the description and the branch's history, and `code` checks the commit messages, scans for secrets and runs MegaLinter (Markdown, YAML, workflows, shell, links and section anchors).
 
-The pull request description becomes the squash commit's body, and CI checks that commit's message on `main` after the merge, not before. GitHub wraps prose there but not code blocks, so keep every line inside a code block of the description at 100 characters or less, or `main` turns red after a green pull request.
+The pull request description becomes the squash commit's body, and GitHub wraps each of its lines at 72 characters. A breaking pull request (`!` in the title) ends its description with a paragraph `BREAKING CHANGE: <what breaks and what to do>`, which the changelog lists under "Breaking changes"; `policy` checks that it is there and that no line of it, once wrapped, starts like a new footer (`word:` or `word #`), which would cut the note short. Line length is not limited.
 
 ```sh
 make setup   # pull the pinned MegaLinter and git-cliff images (Docker)

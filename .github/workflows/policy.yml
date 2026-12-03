@@ -57,6 +57,22 @@ jobs:
           fi
           echo "ok: $TITLE"
 
+      # The description becomes the squash commit's body, and git-cliff takes
+      # a breaking change's text from its BREAKING CHANGE footer into the
+      # release notes, which cannot be corrected once published (#47).
+      - name: A breaking change says what breaks
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: .github/scripts/check-description.sh breaking
+
+      - name: A footer survives GitHub's wrapping
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: .github/scripts/check-description.sh wrap
+
       - name: Branch was rebased, not merged into
         if: github.event_name == 'pull_request'
         env:
