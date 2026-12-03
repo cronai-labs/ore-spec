@@ -25,7 +25,7 @@ make setup   # pull the pinned MegaLinter and git-cliff images (Docker)
 make check   # MegaLinter (Markdown, YAML, workflows, shell, offline links and anchors) and commit messages
 ```
 
-Run `make check` before every push; CI runs the same checks plus the Conventional Commits check on the title, and `ci-required` must pass. On Apple Silicon the MegaLinter image runs emulated and its shellcheck can crash; CI is authoritative there.
+Run `make check` before every push. CI requires two checks: `code` (`code.yml`: the same checks plus the secret scan) and `policy` (`policy.yml`: the pull request's title, description and history, and the workflow files), and both must pass. On Apple Silicon the MegaLinter image runs emulated and its shellcheck can crash; CI is authoritative there.
 
 ## Commits and pull request titles
 

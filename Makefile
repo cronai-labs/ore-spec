@@ -1,7 +1,7 @@
-.PHONY: setup lint commits check changelog clean
+.PHONY: setup lint commits workflows check changelog clean
 
 # The images CI runs, pinned by digest: a tag can be moved, a digest cannot.
-# MegaLinter's tag must match the action's version in .github/workflows/ci.yml.
+# MegaLinter's tag must match the action's version in .github/workflows/code.yml.
 MEGALINTER_IMAGE := ghcr.io/oxsecurity/megalinter-documentation:v10.2.0@sha256:ca4a68b4758b55dd34e2206911a9400023b250978174ea147068d9e959054e12
 GIT_CLIFF_IMAGE := orhunp/git-cliff:2.14.2@sha256:1e696a381a1b0366bb6ccbb6bd4e50e73473fda88eab3a757b95e0d0d66c9531
 
@@ -27,7 +27,11 @@ lint:
 commits:
 	.github/scripts/lint-commits.sh origin/main..HEAD
 
-check: lint commits
+# The two required checks cannot be skipped or filtered away.
+workflows:
+	.github/scripts/check-workflows.sh
+
+check: lint commits workflows
 
 # Usage: make changelog VERSION=v0.2.0
 changelog:

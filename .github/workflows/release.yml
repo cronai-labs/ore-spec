@@ -2,8 +2,9 @@ name: Release
 
 # A pushed tag vX.Y.Z publishes that version of the specification as an
 # immutable GitHub release, with SPEC.md attached and attested. The tag must be
-# on main, its commit must have passed ci-required, SPEC.md must state the same
-# version, and CHANGELOG.md must have its section (the release notes).
+# on main, its commit must have passed the two required checks, `policy` and
+# `code`, SPEC.md must state the same version, and CHANGELOG.md must have its
+# section (the release notes).
 
 on:
   push:
@@ -19,12 +20,12 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write     # create the release
       id-token: write     # the Sigstore certificate for the attestation
       attestations: write # store the attestation
-      checks: read        # ci-required on the tagged commit
+      checks: read        # policy and code on the tagged commit
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -46,11 +47,29 @@ jobs:
             || { echo "::error::SPEC.md does not state version $version."; exit 1; }
           grep -qE "^## \[${version//./\\.}\]" CHANGELOG.md \
             || { echo "::error::CHANGELOG.md has no section for $version."; exit 1; }
-          conclusion="$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=ci-required" \
-            --jq '[.check_runs[] | .conclusion] | if length == 0 then "none" else (if all(. == "success") then "success" else "failure" end) end')"
-          [ "$conclusion" = success ] \
-            || { echo "::error::ci-required on $sha is '$conclusion', not success."; exit 1; }
-          echo "ok: $TAG at $sha, on main, ci-required green, SPEC.md and CHANGELOG.md at $version"
+          # The tag is usually pushed seconds after the merge, while the checks
+          # of that commit still run (#11): wait for them, up to 15 minutes.
+          # The latest run of each counts, as for the ruleset, so a re-run
+          # that passed replaces a failed one.
+          for check in policy code; do
+            for attempt in $(seq 1 90); do
+              state="$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=$check" \
+                --jq '[.check_runs[] | select(.app.slug == "github-actions")]
+                      | sort_by(.id) | last
+                      | if . == null then "missing"
+                        elif .status != "completed" then "pending"
+                        elif .conclusion == "success" then "success"
+                        else "failure: \(.conclusion)"
+                        end')"
+              case "$state" in
+                success) echo "ok: $check on $sha"; break ;;
+                pending | missing) [ "$attempt" -lt 90 ] || { echo "::error::$check on $sha is still $state after 15 minutes."; exit 1; }
+                  echo "$check on $sha is $state; waiting"; sleep 10 ;;
+                *) echo "::error::$check on $sha is $state, not success."; exit 1 ;;
+              esac
+            done
+          done
+          echo "ok: $TAG at $sha, on main, policy and code green, SPEC.md and CHANGELOG.md at $version"
 
       - name: Release notes from CHANGELOG.md
         run: |

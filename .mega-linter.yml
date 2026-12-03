@@ -9,13 +9,13 @@
 # Deliberately a whitelist: the flavor carries scanners that use the network
 # (Trivy, Grype, OSV-Scanner, Semgrep, TruffleHog), and a listed linter that
 # runs offline is one whose verdict does not depend on the day. Secret scanning
-# stays the gitleaks job in ci.yml, which needs full history.
+# stays the gitleaks step in code.yml, which needs full history.
 
 APPLY_FIXES: none
 
 # MegaLinter treats formatter findings as non-blocking by default, and it counts
 # markdownlint as a formatter. Without this line a Markdown finding is reported
-# while the job still succeeds, and this job feeds ci-required.
+# while the job still succeeds, and this job is the required check `code`.
 FORMATTERS_DISABLE_ERRORS: false
 
 # A linter named here but absent from the flavor is an error rather than a

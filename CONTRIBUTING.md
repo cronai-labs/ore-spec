@@ -11,7 +11,7 @@ Issues are welcome for questions, ambiguities, gaps between the specification an
 
 ## Commits and pull requests
 
-Pull request titles are [Conventional Commits](https://www.conventionalcommits.org/); the title becomes the squash commit and the changelog entry. Scopes: `spec`, `examples`, `readme`, `ci`, `release`, `deps`. Changes to the specification text are `docs(spec): …`, new features `feat(spec): …`. CI checks the title and the commit messages, and runs MegaLinter (Markdown, YAML, workflows, shell, links and section anchors); `ci-required` must pass.
+Pull request titles are [Conventional Commits](https://www.conventionalcommits.org/); the title becomes the squash commit and the changelog entry. Scopes: `spec`, `examples`, `readme`, `ci`, `release`, `deps`. Changes to the specification text are `docs(spec): …`, new features `feat(spec): …`. Two checks must pass: `policy` checks the title, the description and the branch's history, and `code` checks the commit messages, scans for secrets and runs MegaLinter (Markdown, YAML, workflows, shell, links and section anchors).
 
 The pull request description becomes the squash commit's body, and CI checks that commit's message on `main` after the merge, not before. GitHub wraps prose there but not code blocks, so keep every line inside a code block of the description at 100 characters or less, or `main` turns red after a green pull request.
 

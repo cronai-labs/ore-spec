@@ -1,28 +1,36 @@
-name: CI
+name: Policy
 
+# The merge discipline GitHub has no setting for: the pull request's title,
+# body and history, and the workflow files' pins. Its job `policy` is one of
+# the two checks the default-branch ruleset requires; the other is code.yml's
+# `code`. It runs on every pull request event that can change what it checks,
+# edits included, and never runs the code checks, so an edit costs one short
+# job and leaves `code` as its last run reported it.
 on:
   push:
     branches: [main]
-  # Every pull request, whatever its base, so stacked layers get CI too.
+  # No branch filter: layers of a stacked pull request target each other, not
+  # main, and still need the check. No path filter either: a required check
+  # that does not run blocks the pull request forever.
   pull_request:
-    # `edited`: the policy job lints the PR title and body. `ready_for_review`:
-    # the checklist step is skipped while the PR is a draft.
+    # `edited` re-runs it when the title or body changes; `ready_for_review`
+    # re-runs the checklist step skipped while drafting.
     types: [opened, synchronize, reopened, edited, ready_for_review]
-  # A merge queue, if the ruleset turns one on, needs ci-required on its group.
   merge_group:
   workflow_dispatch:
 
-# CI only reads the repository.
+# A newer event on the same pull request cancels the older run, so the check
+# reports the pull request as it is now. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  # The merge discipline GitHub has no setting for. Steps are conditional, the
-  # job is not: a skipped required check would block a PR forever.
+  # Steps are conditional, the job is not: a required check that is skipped
+  # reports success without having checked anything.
   policy:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -133,89 +141,5 @@ jobs:
           fi
           echo "ok: every uses: is SHA-pinned"
 
-  # Conventional Commits on every commit a pull request brings, and on main
-  # after the merge, where the squash commit carries the description (#47).
-  commits:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Lint commit messages
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            .github/scripts/lint-commits.sh "$BASE_SHA..$HEAD_SHA"
-          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            # A push to main: the commits it brought.
-            .github/scripts/lint-commits.sh "$BEFORE..HEAD"
-          else
-            # The first push, a merge group or a manual run: the tip alone.
-            .github/scripts/lint-commits.sh --last
-          fi
-
-  # The single lint gate: Markdown, YAML, workflows, shell, and the offline
-  # link and anchor check. Settings in .mega-linter.yml; `make lint` runs the
-  # same image.
-  megalinter:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: MegaLinter
-        uses: oxsecurity/megalinter/flavors/documentation@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
-        env:
-          # The whole repository, also on pull requests: MegaLinter's default
-          # lints only changed files, and a green pull request could then turn
-          # main red on findings in files it never touched.
-          VALIDATE_ALL_CODEBASE: true
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Both reporters need pull-requests: write, which this workflow does
-          # not have; left on, they log a 403 that reads like a failure.
-          GITHUB_COMMENT_REPORTER: false
-          GITHUB_STATUS_REPORTER: false
-
-  # Secret scan only: the dependency audit waits for #20.
-  security:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    env:
-      GITLEAKS_VERSION: 8.30.1
-      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install gitleaks (checksum-verified)
-        run: |
-          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSLo "$RUNNER_TEMP/$archive" \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
-          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
-      - name: Secret scan (full history)
-        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose .'
-
-  # The one required check. Green only if every job above succeeded: failure,
-  # cancelled and skipped all fail it.
-  ci-required:
-    if: always()
-    needs: [policy, commits, megalinter, security]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Every required job succeeded
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null
+      - name: The required checks cannot be skipped or filtered away
+        run: .github/scripts/check-workflows.sh
