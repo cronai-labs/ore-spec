@@ -21,11 +21,11 @@ This repository holds the Ore format specification. `SPEC.md` is the specificati
 ## Checks
 
 ```sh
-make setup   # npm ci
-make check   # markdownlint and the offline link check, with section anchors (Docker)
+make setup   # pull the pinned MegaLinter and git-cliff images (Docker)
+make check   # MegaLinter (Markdown, YAML, workflows, shell, offline links and anchors) and commit messages
 ```
 
-Run `make check` before every push; CI runs the same checks plus commitlint on the title and every commit, and `ci-required` must pass.
+Run `make check` before every push; CI runs the same checks plus the Conventional Commits check on the title, and `ci-required` must pass. On Apple Silicon the MegaLinter image runs emulated and its shellcheck can crash; CI is authoritative there.
 
 ## Commits and pull request titles
 

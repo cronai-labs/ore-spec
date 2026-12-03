@@ -1,0 +1,15 @@
+extends: default
+rules:
+  # GitHub Actions expressions are written `${{ x }}`, with the spaces.
+  braces:
+    forbid: false
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+  # The workflows are commented heavily; a column limit turns explanation into noise.
+  line-length: disable
+  # `on:` in a workflow is a key, not the boolean true.
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  document-start: disable
