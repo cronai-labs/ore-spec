@@ -5,9 +5,12 @@
 #   - the header is `type(scope)!: subject`, with a known lower-case type;
 #   - the subject is not empty, does not start with a capital letter and does
 #     not end with a full stop;
-#   - no line of the header, body or footer is longer than 100 characters,
-#     except a line that contains a URL (commitlint's exception, which keeps
-#     Dependabot's release notes passing).
+#   - the header is at most 100 characters.
+#
+# A longer line in the body is a warning, not an error, and a line with a URL
+# is exempt, as in commitlint: a branch's commits are replaced by the squash
+# commit, whose body is the description GitHub wraps, and nothing reads a
+# body in a way that needs short lines (#47).
 #
 # Merge, revert and fixup/squash commits are skipped, as commitlint does.
 #
@@ -48,11 +51,14 @@ for sha in $shas; do
   else
     errors+=("the header is not 'type(scope): subject' with a type of ${types//|/, }")
   fi
+  if [ "${#header}" -gt "$max" ]; then
+    errors+=("the header has ${#header} characters, more than $max")
+  fi
   n=0
   while IFS= read -r line; do
     n=$((n + 1))
-    if [ "${#line}" -gt "$max" ] && ! [[ "$line" =~ https?://[^[:space:]]+ ]]; then
-      errors+=("line $n has ${#line} characters, more than $max")
+    if [ "$n" -gt 1 ] && [ "${#line}" -gt "$max" ] && ! [[ "$line" =~ https?://[^[:space:]]+ ]]; then
+      echo "::warning::commit $short: line $n has ${#line} characters, more than $max"
     fi
   done <<< "$msg"
   if [ "${#errors[@]}" -gt 0 ]; then

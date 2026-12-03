@@ -40,22 +40,18 @@ jobs:
           # Full history: the commit messages and the secret scan read it.
           fetch-depth: 0
           persist-credentials: false
+      # The branch's commits, on a pull request only. On main the commit is
+      # the squash of a pull request whose title and description policy.yml
+      # checked before the merge; checking it again after the merge could only
+      # turn main red where nothing can be amended (#47).
       - name: Lint commit messages
+        if: github.event_name == 'pull_request'
         env:
-          EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            .github/scripts/lint-commits.sh "$BASE_SHA..$HEAD_SHA"
-          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            # A push to main: the commits it brought.
-            .github/scripts/lint-commits.sh "$BEFORE..HEAD"
-          else
-            # The first push, a merge group or a manual run: the tip alone.
-            .github/scripts/lint-commits.sh --last
-          fi
+        run: .github/scripts/lint-commits.sh "$BASE_SHA..$HEAD_SHA"
+      - name: Test the CI scripts
+        run: .github/scripts/check-description_test.sh
       - name: Install gitleaks (checksum-verified)
         run: |
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"

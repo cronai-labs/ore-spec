@@ -1,4 +1,4 @@
-.PHONY: setup lint commits workflows check changelog clean
+.PHONY: setup lint commits workflows test check changelog clean
 
 # The images CI runs, pinned by digest: a tag can be moved, a digest cannot.
 # MegaLinter's tag must match the action's version in .github/workflows/code.yml.
@@ -31,7 +31,11 @@ commits:
 workflows:
 	.github/scripts/check-workflows.sh
 
-check: lint commits workflows
+# The CI scripts' tests.
+test:
+	.github/scripts/check-description_test.sh
+
+check: lint commits workflows test
 
 # Usage: make changelog VERSION=v0.2.0
 changelog:
