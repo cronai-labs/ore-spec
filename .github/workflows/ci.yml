@@ -133,7 +133,9 @@ jobs:
           fi
           echo "ok: every uses: is SHA-pinned"
 
-  commitlint:
+  # Conventional Commits on every commit a pull request brings, and on main
+  # after the merge, where the squash commit carries the description (#47).
+  commits:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -141,10 +143,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-      - run: npm ci
       - name: Lint commit messages
         env:
           EVENT: ${{ github.event_name }}
@@ -153,36 +151,37 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            npx commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+            .github/scripts/lint-commits.sh "$BASE_SHA..$HEAD_SHA"
+          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            # A push to main: the commits it brought.
+            .github/scripts/lint-commits.sh "$BEFORE..HEAD"
           else
-            # A push to main: the commits it brought, or the tip alone on the
-            # first push (no parent to compare with).
-            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-              npx commitlint --from "$BEFORE" --to HEAD --verbose
-            else
-              npx commitlint --last --verbose
-            fi
+            # The first push, a merge group or a manual run: the tip alone.
+            .github/scripts/lint-commits.sh --last
           fi
 
-  markdown:
+  # The single lint gate: Markdown, YAML, workflows, shell, and the offline
+  # link and anchor check. Settings in .mega-linter.yml; `make lint` runs the
+  # same image.
+  megalinter:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-      - run: npm ci
-      - name: Markdown lint
-        run: make lint
-      - name: Links and anchors (offline, as make links)
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          lycheeVersion: v0.24.2
-          args: --offline --no-progress --include-fragments --exclude-path node_modules './**/*.md'
-          fail: true
+      - name: MegaLinter
+        uses: oxsecurity/megalinter/flavors/documentation@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          # The whole repository, also on pull requests: MegaLinter's default
+          # lints only changed files, and a green pull request could then turn
+          # main red on findings in files it never touched.
+          VALIDATE_ALL_CODEBASE: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Both reporters need pull-requests: write, which this workflow does
+          # not have; left on, they log a 403 that reads like a failure.
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
 
   # Secret scan only: the dependency audit waits for #20.
   security:
@@ -210,7 +209,7 @@ jobs:
   # cancelled and skipped all fail it.
   ci-required:
     if: always()
-    needs: [policy, commitlint, markdown, security]
+    needs: [policy, commits, megalinter, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
