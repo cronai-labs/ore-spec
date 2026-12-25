@@ -38,7 +38,7 @@ A runner executes `greeting`, then `shout`, and writes each output below its cel
 
 ## Status
 
-Version 0.1.1 is a draft. It describes the format as [VaultOre](https://github.com/cronai-labs/vaultore) 0.1.x, the reference implementation, reads and runs it. Before 1.0 the format may change incompatibly; [SPEC.md §11](SPEC.md#11-versioning-and-conformance) says what 1.0 requires. Changes are listed in `CHANGELOG.md` from the first release on.
+Version 0.2.0 is a draft. [VaultOre](https://github.com/cronai-labs/vaultore) is its reference implementation. Before 1.0 the format may change incompatibly; [SPEC.md §11](SPEC.md#11-versioning-and-conformance) says what 1.0 requires. Changes are listed in `CHANGELOG.md` from the first release on.
 
 ## Origin
 
